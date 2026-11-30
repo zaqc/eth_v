@@ -31,7 +31,8 @@ module eth_parser(
 		
 	output		[31:0]			o_sync_master_frame,
 	output		[31:0]			o_sync_tick_count,
-	output						o_sync_strobe
+	output						o_sync_strobe,
+	output		[2:0]			o_sync_mask			// 3'b100 - MainSync, 3'b0XX - Handheld sync (2'b11 - both, 2'b01 - right only or 2'b10 - left only)
 );
 
 	assign o_arp_req_flag = arp_req_flag;
@@ -206,6 +207,8 @@ module eth_parser(
 	reg			[15:0]			sp;
 	reg			[15:0]			dp;
 	
+	reg			[2:0]			sync_mask;
+	
 	assign o_sync_master_frame = sync_master_frame;
 	assign o_sync_tick_count = sync_tick_count;
 	assign o_sync_strobe = sync_strobe;
@@ -215,6 +218,7 @@ module eth_parser(
 			recv_state <= 5'd0;
 			def_wren <= 1'b0;
 			sync_strobe <= 1'b0;
+			sync_mask <= 3'd0;
 		end
 		else begin
 			def_wren <= 1'b0;
@@ -276,10 +280,26 @@ module eth_parser(
 							recv_state <= RS_WAIT_EOP;
 						end
 						
-						RS_UDP_SYNC_MAGIC_WORD: begin
-							recv_state <= ((i_in_data == 32'hFAD08888) && 
-								(src_ip == {8'd192, 8'd168, 8'd1, 8'd35}) && 
-								(dst_ip == {8'd192, 8'd168, 8'd1, 8'd255})) ? RS_UDP_SYNC_MASTER_FRAME : RS_WAIT_EOP;
+						RS_UDP_SYNC_MAGIC_WORD: begin							
+							if((i_in_data[31:16] == 16'hFAD0) && 
+									(src_ip == {8'd192, 8'd168, 8'd1, 8'd35}) && 
+									(dst_ip == {8'd192, 8'd168, 8'd1, 8'd255})) begin														
+								
+								if(i_in_data[15:0] = 16'h8888) begin
+									recv_state <= RS_UDP_SYNC_MASTER_FRAM;
+									sync_mask <= 3'b100;
+								end
+								else
+									if(i_in_data[15:8] = 12'hA5A) begin
+										recv_state <= RS_UDP_SYNC_MASTER_FRAM;
+										sync_mask <= {1'b0, i_in_data[1:0]};
+									end
+									else
+										recv_state <= RS_WAIT_EOP;
+							end
+							else
+								recv_state <= RS_WAIT_EOP;
+								
 							magic_word <= i_in_data;
 						end
 						RS_UDP_SYNC_MASTER_FRAME: begin

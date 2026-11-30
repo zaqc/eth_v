@@ -66,7 +66,8 @@ module packet_sender
 	
 	output		[31:0]			o_sync_master_frame,
 	output		[31:0]			o_sync_tick_count,
-	output		[31:0]			o_sync_strobe	
+	output						o_sync_strobe,
+	output		[2:0]			o_sync_mask
 );
 	`include "packet_type.h"
 
@@ -200,7 +201,8 @@ module packet_sender
 		
 		.o_sync_master_frame(o_sync_master_frame),
 		.o_sync_tick_count(o_sync_tick_count),
-		.o_sync_strobe(o_sync_strobe)
+		.o_sync_strobe(o_sync_strobe),
+		.o_sync_mask(o_sync_mask)
 	);
 	
 	//------------------------------------------------------------------------
